@@ -1,4 +1,3 @@
-Welcome to the s2-util wiki!
 # S2Util User Manual (사용자 메뉴얼) 🚀
 
 > **Write Once, Validate Anywhere.**
@@ -9,27 +8,27 @@ Welcome to the s2-util wiki!
 
 ## 🏗️ 1. Installation & Infrastructure (설치 및 기초 설정)
 
-### 1-1. Dependencies (의존성 관리)
+### 1-1. Dependencies & Components (의존성 및 주요 컴포넌트)
 
-S2Util is highly modular. Add only the core and the extensions you specifically need.
-<br>S2Util은 모듈형 구조입니다. 필요한 기능에 맞춰 최적화된 의존성 조합을 사용하세요.
+S2Util is highly modular. Add only the extensions you specifically need.
+<br>S2Util은 모듈형 구조입니다. 용도에 맞춰 최적화된 의존성을 추가하세요.
 
-| Feature (기능)         | Required Libraries (필요 의존성)                     |
-| :--------------------- | :--------------------------------------------------- |
-| **Validation Core**    | `s2-core` + `s2-validator`                           |
-| **Spring Integration** | `s2-core` + `s2-validator` (Provided by Spring Boot) |
-| **JPA Extensions**     | `s2-core` + `s2-jpa` (Requires standard JPA setup)   |
-| **Object Copier**      | `s2-core` (Standalone functionality)                 |
+| Component (컴포넌트) | Required Libraries (필요 의존성) | Key Functionality (주요 기능)                                                                                      |
+| :------------------- | :------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| **S2Validator**      | `s2-core` + `s2-validator`       | **Unified Validation**: Server-Client synchronized rules.<br>서버-클라이언트 통합 검증 엔진                        |
+| **S2BindValidator**  | (Same as S2Validator)            | **Spring Integration**: Seamless mapping to `BindingResult`.<br>스프링 표준 BindingResult 매핑 지원                |
+| **S2Jpql**           | `s2-core` + `s2-jpa`             | **Dynamic Query**: Secure, template-based JPA query building.<br>안전한 템플릿 기반 동적 JPQL 생성 (JPA 설정 필요) |
+| **S2Copier**         | `s2-core` (Standalone)           | **High-Perf Mapping**: Reflection-free DTO/Entity data syncing.<br>리플렉션 프리 고성능 객체 매핑                  |
 
 ```groovy
 dependencies {
-    // [Core Engine] Essential for all modules & S2Copier
+    // 필수 코어 및 S2Copier 엔진
     implementation 'io.github.devers2:s2-core:1.0.3'
 
-    // [Validation] Unified Dynamic Validator
+    // 통합 검증 시스템 (S2Validator)
     implementation 'io.github.devers2:s2-validator:1.0.2'
 
-    // [JPA] Dynamic Query Builder (Requires JPA implementation like Hibernate)
+    // 동적 쿼리 확장 (S2Jpql - Hibernate 등 JPA 구현체 필요)
     implementation 'io.github.devers2:s2-jpa:1.0.2'
 }
 ```
@@ -52,13 +51,16 @@ plugins {
 ### 1-3. Global Configuration (시스템 연동) - [Optional]
 
 Register a global `ResourceBundle`. This is only required if you intend to use **Message Keys** from properties files.
-<br>메시지 번들(ResourceBundle)을 선택적으로 설정합니다. 메시지 프로퍼티의 **키(Key)**를 사용하여 다국어를 관리할 때만 설정하면 됩니다.
+<br>메시지 번들(ResourceBundle)을 선택적으로 설정합니다. 메시지 프로퍼티의 **키(Key)**를 사용하여 에러 메시지를 관리할 때만 설정하면 됩니다.
 
 ```java
-// ex: src/main/resources/messages.properties
-// [English] Required only when using Message Keys
-// [한국어] 메시지 키를 사용할 때만 설정 필요
+// [English] Configuration to use keys from messages.properties
+// [한국어] messages.properties에 정의된 키를 사용하기 위한 설정
 S2BindValidator.setValidationBundle("messages");
+
+// Example Usage (예시):
+// messages.properties -> err.required={0|은/는} 필수값입니다.
+.field("id", "아이디").rule(S2RuleType.REQUIRED, null, "err.required")
 ```
 
 ---
@@ -182,9 +184,12 @@ Automatically selects 은/는, 이/가 based on the field label.
 
 ### 4-1. Object Graph Navigation (경로 탐색)
 
-- **Dot (`.`)**: Deep traversal (`user.address.street`)
-- **Bracket (`[n]`)**: Specific index (`orders[0].id`)
-- **Wildcard (`[]`)**: List-wide (`items[].price`)
+- **Dot (`.`)**: Deep traversal.
+  <br>**점 표기법**: 중첩 객체 탐색 (예: `user.address.street`)
+- **Bracket (`[n]`)**: Specific index access.
+  <br>**인덱스 표기법**: 리스트/배열의 특정 순번 접근 (예: `orders[0].id`)
+- **Wildcard (`[]`)**: List-wide validation.
+  <br>**와일드카드**: 컬렉션 내 **모든** 요소를 일괄 검증 (예: `items[].price`는 리스트 내 모든 상품의 가격을 검사)
 
 ### 4-2. Recursive Validation (재귀 및 구성 검증)
 
@@ -233,26 +238,24 @@ Inject Lambda for business rules. `BiPredicate` allows multi-field comparison.
 
 ## 💡 5. Unified Integration: Server-Client Sync (서버-클라이언트 통합 검증) ✨
 
-**"Defined Once on Server, Enforced Everywhere."** This is the ultimate core feature of S2Util. You can perfectly synchronize complex validation logic between Java and JavaScript.
-<br>**"서버에서 한 번 정의하고 어디서나 검증한다."** S2Util의 가장 핵심적인 기능입니다. 서버에서 정의한 단 하나의 규칙 세트를 통해 클라이언트(브라우저)와 서버 양쪽에서 동일한 검증 엔진을 구동합니다.
+**"Defined Once on Server, Enforced Everywhere."** You can synchronize validation logic between Java and JavaScript with zero extra effort.
+<br>**"서버에서 한 번 정의하고 어디서나 검증한다."** S2Util의 핵심 기능입니다. 서버에서 정의한 단 하나의 설계도로 클라이언트와 서버 양쪽에서 동일한 검증 엔진을 구동합니다.
 
 ### 5-1. End-to-End Implementation Example (전 과정 구현 예제)
 
 #### 1. [Server] Define Shared Validation Rules (서버: 공통 규칙 정의)
 
-Define your validation blueprint in a dedicated method for reuse.
-<br>재사용을 위해 별도의 메서드에 검증 설계도(Blueprint)를 정의합니다.
+Define your validation blueprint in a method.
+<br>재사용을 위해 별도의 메서드에 설계도를 정의합니다.
 
 ```java
-// [English] Shared validation blueprint for Signup
-// [한국어] 회원가입을 위한 공통 검증 설계도
 private S2Validator<UserCommand> signupRules() {
     return S2Validator.<UserCommand>builder()
-            .field("userId", "ID").rule(S2RuleType.REQUIRED).rule(S2RuleType.LENGTH, 5, 20)
+            .field("userId", "ID").rule(S2RuleType.REQUIRED)
             .field("password", "Password").rule(S2RuleType.REQUIRED).rule(S2RuleType.MIN_LENGTH, 8)
             .field("confirmPw", "Confirm Password")
                 .rule(S2RuleType.REQUIRED)
-                .rule(S2RuleType.EQUALS_FIELD, "password") // Cross-field sync
+                .rule(S2RuleType.EQUALS_FIELD, "password")
                 .ko("비밀번호 확인이 일치하지 않습니다.")
             .build();
 }
@@ -260,14 +263,14 @@ private S2Validator<UserCommand> signupRules() {
 
 #### 2. [Controller] Pattern A: Initial Load (컨트롤러: 초기 로드 - 규칙 전달)
 
-Pass the rules as a JSON string to the client during the `GET` request.
-<br>`GET` 요청 시 규칙을 JSON 문자열로 변환하여 클라이언트로 전달합니다.
+Pass the rules as a JSON string to the client.
+<br>`GET` 요청 시 규칙을 JSON으로 추출하여 전달합니다.
 
 ```java
 @GetMapping("/signup")
 public String signupPage(@ModelAttribute("command") UserCommand command, Model model) {
-    // [English] Step 1: Extract rules as JSON and pass to model
-    // [한국어] 1단계: 규칙을 JSON으로 추출하여 모델에 담아 전달
+    // [English] Uses the 'Pattern: Registry Mode' internally for performance (caching)
+    // [한국어] 내부적으로 '중앙 관리 패턴(Registry)'을 사용하여 성능 최적화(캐싱)가 자동으로 수행됨
     String rules = S2BindValidator.context("signup", this::signupRules).getRulesJson();
     model.addAttribute("rules", rules);
     return "signup";
@@ -276,23 +279,16 @@ public String signupPage(@ModelAttribute("command") UserCommand command, Model m
 
 #### 3. [View] Pattern B: Client Enforcement (뷰: 클라이언트 검증 자동화)
 
-Inject the JSON into the form and import the script.
-<br>전달받은 규칙을 폼에 주입하고 스크립트를 로드하면 실시간 검증이 시작됩니다.
+Inject the JSON into the form.
+<br>전달받은 규칙을 폼에 주입합니다.
 
 ```html
-<!-- HTML/Thymeleaf: Rules are injected into data-s2-rules -->
 <form id="signupForm" th:data-s2-rules="${rules}">
   <input name="userId" type="text" />
   <span th:errors="*{userId}"></span>
-  <!-- Server errors bind here -->
-
-  <input name="password" type="password" />
-  <input name="confirmPw" type="password" />
-
   <button type="submit">Join Now</button>
 </form>
 
-<!-- [English] Load the engine. Automatically listens to form events. -->
 <script type="module">
   import '/s2-util/js/s2.validator.js';
 </script>
@@ -300,22 +296,19 @@ Inject the JSON into the form and import the script.
 
 #### 4. [Controller] Pattern C: Final Server Verification (컨트롤러: 최종 서버 검증)
 
-Perform the **identical** validation on the server side during the `POST` request.
-<br>`POST` 요청 시 동일한 설계도를 사용하여 서버 측에서 최종 검증을 수행합니다.
+Perform identical validation on the server side.
+<br>`POST` 요청 시 동일한 설계도로 최종 서버 검증을 수행합니다.
 
 ```java
 @PostMapping("/signup")
 public String signup(@ModelAttribute("command") UserCommand command, BindingResult result, Model model) {
-    // [English] Step 2: Identical server-side validation using S2BindValidator
-    // [한국어] 2단계: S2BindValidator를 통해 서버 측에서도 동일하게 최종 검증 수행
+    // [English] Reuses the identical logic defined in 'signupRules'
+    // [한국어] 'signupRules'에 정의된 설계도를 그대로 재사용하여 무결성 보장
     S2BindValidator.context("signup", this::signupRules).validate(command, result);
 
     if (result.hasErrors()) {
-        // [English] If failed, reload page with bound errors and rules
-        // [한국어] 검증 실패 시 에러가 바인딩된 상태로 페이지 재로드
         return signupPage(command, model);
     }
-
     userService.save(command);
     return "redirect:/welcome";
 }
@@ -323,12 +316,10 @@ public String signup(@ModelAttribute("command") UserCommand command, BindingResu
 
 ### 5-2. Technical Architecture (기술 아키택처) ⚙️
 
-- **[English] Asset Location**: `s2.validator.js` is embedded in the `META-INF/resources/s2-util/js/` directory inside the `s2-validator.jar`.
-- **[한국어] 에셋 위치**: `s2.validator.js` 스크립트는 JAR 파일 내부의 `META-INF/resources/s2-util/js/` 경로에 포함되어 제공됩니다.
-- **[English] Automatic Binding**: When the JS engine is imported, it automatically monitors all forms with the `data-s2-rules` attribute. No manual event listeners are required.
-- **[한국어] 자동 바인딩**: JS 엔진 임포트 시, `data-s2-rules` 속성을 가진 모든 폼을 자동으로 감시하며, 별도의 이벤트 리스너 코딩이 필요 없습니다.
-- **[English] Validation Sync**: Any built-in `S2RuleType` (EMAIL, REGEX, REQUIRED, etc.) is perfectly interpreted by both the Java engine and the JavaScript engine.
-- **[한국어] 검증 동기화**: 내장된 모든 `S2RuleType`은 Java 엔진과 JavaScript 엔진 양쪽에서 완벽하게 동일하게 해석되고 실행됩니다.
+- **[English] Asset Location**: `s2.validator.js` is physically located inside the `s2-validator.jar` at `META-INF/resources/s2-util/js/`.
+- **[한국어] 에셋 위치**: `s2.validator.js`는 JAR 파일 내부의 `META-INF/resources/s2-util/js/` 경로에 포함되어 있습니다.
+- **[English] Automatic Binding**: Imported JS script automatically monitors all forms with `data-s2-rules`.
+- **[한국어] 자동 바인딩**: 임포트된 JS는 `data-s2-rules` 속성을 가진 모든 폼을 자동으로 감시하여 바인딩합니다.
 
 ---
 
