@@ -23,13 +23,13 @@ S2Util is highly modular. Add only the extensions you specifically need.
 ```groovy
 dependencies {
     // 필수 코어 및 S2Copier 엔진
-    implementation 'io.github.devers2:s2-core:1.0.3'
+    implementation 'io.github.devers2:s2-core:1.0.4'
 
     // 통합 검증 시스템 (S2Validator)
     implementation 'io.github.devers2:s2-validator:1.0.2'
 
     // 동적 쿼리 확장 (S2Jpql - Hibernate 등 JPA 구현체 필요)
-    implementation 'io.github.devers2:s2-jpa:1.0.2'
+    implementation 'io.github.devers2:s2-jpa:1.0.5'
 }
 ```
 
@@ -184,12 +184,12 @@ Automatically selects 은/는, 이/가 based on the field label.
 
 ### 4-1. Object Graph Navigation (경로 탐색)
 
-- **Dot (`.`)**: Deep traversal.
-  <br>**점 표기법**: 중첩 객체 탐색 (예: `user.address.street`)
-- **Bracket (`[n]`)**: Specific index access.
-  <br>**인덱스 표기법**: 리스트/배열의 특정 순번 접근 (예: `orders[0].id`)
-- **Wildcard (`[]`)**: List-wide validation.
-  <br>**와일드카드**: 컬렉션 내 **모든** 요소를 일괄 검증 (예: `items[].price`는 리스트 내 모든 상품의 가격을 검사)
+- **Dot (`.`)**: Deep traversal (e.g., `user.address.street`).
+  <br>**점 표기법**: 중첩 객체 탐색
+- **Bracket (`[n]`)**: Specific index access (e.g., `orders[0].id`).
+  <br>**인덱스 표기법**: 리스트/배열의 특정 순번 접근
+- **Wildcard (`[]`)**: List-wide validation (e.g., `items[].price` validates every price in the list).
+  <br>**와일드카드**: 컬렉션 내 모든 요소를 일괄 검증
 
 ### 4-2. Recursive Validation (재귀 및 구성 검증)
 
