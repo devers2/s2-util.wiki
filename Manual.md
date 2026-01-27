@@ -20,7 +20,7 @@ dependencies {
     // 🚀 S2Util 통합 패키지: 모든 모듈이 포함되어 있으며, 필요한 부분만 선택적으로 사용
     // [English] Includes: S2Validator, S2Jpql, S2Copier (Simply use what you need)
     // [한국어] 포함: S2Validator, S2Jpql, S2Copier (필요한 것만 선택적으로 사용)
-    implementation 'io.github.devers2:s2-util:1.1.0'
+    implementation 'io.github.devers2:s2-util:1.1.2'
 }
 ```
 
@@ -48,15 +48,15 @@ S2Util is highly modular. For **minimal footprint**, add only the specific compo
 dependencies {
     // [English] Option 1: Only validation needed
     // [한국어] 선택지 1: 검증 기능만 필요한 경우
-    implementation 'io.github.devers2:s2-validator:1.1.0'  // (s2-core 자동 포함)
+    implementation 'io.github.devers2:s2-validator:1.1.2'  // (s2-core 자동 포함)
 
     // [English] Option 2: Only JPA dynamic queries needed
     // [한국어] 선택지 2: 동적 쿼리 기능만 필요한 경우
-    implementation 'io.github.devers2:s2-jpa:1.1.0'        // (s2-core 자동 포함)
+    implementation 'io.github.devers2:s2-jpa:1.1.2'        // (s2-core 자동 포함)
 
     // [English] Option 3: Only core features needed (most lightweight)
     // [한국어] 선택지 3: 객체 복사를 포함한 핵심 기능만 필요한 경우 (가장 경량)
-    implementation 'io.github.devers2:s2-core:1.1.0'
+    implementation 'io.github.devers2:s2-core:1.1.2'
 }
 ```
 
@@ -71,7 +71,7 @@ dependencies {
 
 ```groovy
 plugins {
-    id 'io.github.devers2.validator' version '1.1.0'
+    id 'io.github.devers2.validator' version '1.1.2'
 }
 ```
 
@@ -352,23 +352,102 @@ public String signup(@ModelAttribute("command") UserCommand command, BindingResu
 
 ## 6. S2Jpql: Secure Dynamic Query (안전한 동적 쿼리 빌더) 🔎
 
-Utilize Java Text Blocks (`"""`) for cleaner JPQL. `applyClause` handles both clause generation and **Parameter Binding** safely.
-<br>Java Text Block(`"""`)으로 쿼리 가독성을 높입니다. `applyClause`는 구문 생성과 **파라미터 바인딩**을 동시 처리하여 SQL Injection을 방지합니다.
+Utilize Java Text Blocks (`"""`) for cleaner JPQL. `bindClause()` handles conditional clause binding, and `bindParameter()` exclusively handles parameter value binding for SQL injection prevention.
+<br>Java Text Block(`"""`)으로 쿼리 가독성을 높입니다. `bindClause()`는 조건부 절 바인딩, `bindParameter()`는 파라미터 값 바인딩을 담당하여 SQL Injection을 방지합니다.
 
 ```java
 String jpql = """
-    SELECT p FROM Product p WHERE 1=1
-    {{=cond_name}} {{=cond_price}} {{=sort}}
+    SELECT p
+    FROM Product p
+    WHERE 1=1
+        {{=cond_name}}
+        {{=cond_price}}
+    {{=sort}}
 """;
 
 return S2Jpql.from(em).type(Product.class).query(jpql)
-    // [English] Safely appends "AND p.name LIKE :name" and sets the :name parameter
-    // [한국어] "AND p.name LIKE :name" 구문을 추가하고 :name 파라미터를 안전하게 바인딩
-    .applyClause("cond_name", "p.name", name, "AND p.name LIKE :name", LikeMode.ANYWHERE)
-    .applyClause("cond_price", "p.price", price, "AND p.price >= :price")
-    .applyOrderBy("sort", sort)
+    // [English] Conditional clause with hardcoded SQL, then bind the value separately
+    // [한국어] 하드코딩된 SQL로 조건부 절을 추가하고, 파라미터는 별도로 바인딩
+    .bindClause("cond_name", name, "AND p.name LIKE :name")
+        .bindParameter("name", name, LikeMode.ANYWHERE)
+    .bindClause("cond_price", price, "AND p.price >= :price")
+        .bindParameter("price", price)
+    .bindOrderBy("sort", sort)
     .build().getResultList();
 ```
+
+### Pagination (페이징)
+
+You can apply pagination via the builder using `limit(offset, limit)` which will call
+`setFirstResult(offset)` and `setMaxResults(limit)` on the resulting `TypedQuery`.
+
+```java
+S2Jpql.from(em).type(Product.class).query(jpql)
+    .bindClause("cond_name", name, "AND p.name LIKE :name")
+        .bindParameter("name", name, LikeMode.ANYWHERE)
+    .limit(0, 20) // first page: rows 0..19
+    .build().getResultList();
+```
+
+Use the conditional overload `limit(condition, offset, limit)` when you want to apply pagination only when a condition is met.
+
+### ⚠️ Critical Security Warning: SQL Injection Prevention
+
+> [!WARNING]
+> **[English]** **ARCHITECTURE:** The `bindClause()` method is **EXCLUSIVELY** for binding dynamic SQL clauses conditionally. The `bindParameter()` method is **EXCLUSIVELY** for binding dynamic parameter values. This separation is critical to prevent SQL injection.
+>
+> **RULE 1: Clauses must be hardcoded**
+>
+> - The `clause` and `prefix`/`suffix` parameters of `bindClause()` **MUST** always be hardcoded strings
+> - **NEVER** concatenate user input into clause strings
+> - **NEVER** use `String.format()` or `+` operator to build clauses with variables
+>
+> **RULE 2: Values go through bindParameter()**
+>
+> - All dynamic/user-provided values **MUST** go through `bindParameter()`
+> - Do NOT pass values to the `conditionValue` parameter of `bindClause()`
+> - The `conditionValue` is **ONLY** for checking the condition (null check, boolean check, etc.)
+>
+> <br>**[한국어]** **아키텍처:** `bindClause()` 메서드는 **동적 SQL 절을 조건부로 바인딩하기 위한 것**입니다. `bindParameter()` 메서드는 **동적 파라미터 값을 바인딩하기 위한 것**입니다. 이 분리는 SQL 인젝션을 방지하기 위해 매우 중요합니다.
+>
+> **규칙 1: 절은 반드시 하드코딩**
+>
+> - `bindClause()`의 `clause`, `prefix`/`suffix` 파라미터는 **반드시** 하드코딩된 문자열이어야 합니다
+> - **절대** 절 문자열에 사용자 입력을 연결하지 마세요
+> - **절대** `String.format()` 또는 `+` 연산자로 변수를 포함한 절을 만들지 마세요
+>
+> **규칙 2: 값은 bindParameter()로**
+>
+> - 모든 동적/사용자 제공 값은 **반드시** `bindParameter()`를 통해야 합니다
+> - `bindClause()`의 `conditionValue` 파라미터에 값을 전달하지 마세요
+> - `conditionValue`는 **조건 검사(null 체크, 불린 체크 등)용도만**입니다
+
+#### SAFE Usage (안전한 사용):
+
+```java
+// Step 1: Bind clause conditionally (clause is hardcoded)
+S2Jpql.from(em).type(Product.class).query(jpql)
+    .bindClause("cond_name", userInput, "AND p.name LIKE :name")  // Clause is hardcoded!
+        .bindParameter("name", userInput, LikeMode.ANYWHERE)  // Value bound safely here
+    .build();
+```
+
+#### DANGEROUS Usage (위험한 사용 - 절대 하지 마세요):
+
+```java
+// ❌ WRONG: User input in clause string
+.bindClause("cond", userInput, "AND p.name LIKE '%" + userInput + "%'")  // SQL INJECTION!
+
+// ❌ WRONG: Using String.format for dynamic clause building
+String clause = String.format("AND p.name = %s", userInput);  // SQL INJECTION!
+.bindClause("cond", userInput, clause)
+
+// ❌ WRONG: No bindParameter call - parameters don't get bound
+.bindClause("search", userInput, "AND p.name = :name")  // Parameter :name will be NULL!
+```
+
+Failure to follow these rules can result in **SQL Injection vulnerabilities**.
+<br>이 규칙을 따르지 않으면 **SQL 인젝션 취약점**이 발생할 수 있습니다.
 
 ---
 
